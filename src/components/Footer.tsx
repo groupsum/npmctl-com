@@ -16,7 +16,6 @@ export default function Footer({ setRoute }: FooterProps) {
 
   const handleNavClick = (id: string) => {
     setRoute(id);
-    window.location.hash = id === 'home' ? '/' : `#/${id}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

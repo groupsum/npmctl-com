@@ -25,7 +25,6 @@ export default function Header({ currentRoute, setRoute }: HeaderProps) {
 
   const handleNavClick = (id: string) => {
     setRoute(id);
-    window.location.hash = id === 'home' ? '/' : `#/${id}`;
     setMobileMenuOpen(false);
   };
 
