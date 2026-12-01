@@ -13,7 +13,7 @@ import {
 
 import Header from './components/Header';
 import Footer from './components/Footer';
-import SEOHandler from './components/SEOHandler';
+import SEOHandler, { routes } from './components/SEOHandler';
 import CodeSnippet from './components/CodeSnippet';
 import GitOpsLoop from './components/GitOpsLoop';
 import SafetySimulator from './components/SafetySimulator';
@@ -21,13 +21,12 @@ import ProviderGrid from './components/ProviderGrid';
 import ReleaseTimeline from './components/ReleaseTimeline';
 import { PRODUCT_CLAIMS, WORKFLOW_STEPS, GITHUB_ACTIONS_YAML } from './content';
 
-export default function App() {
-  const [route, setRoute] = useState(() => {
-    const currentHash = window.location.hash;
-    if (!currentHash || currentHash === '#/') return 'home';
-    const cleanRoute = currentHash.replace('#/', '');
-    return ['product', 'safety', 'providers', 'docs', 'releases'].includes(cleanRoute) ? cleanRoute : 'home';
-  });
+export default function App({ initialPath = typeof window === 'undefined' ? '/' : window.location.pathname }: { initialPath?: string }) {
+  const getRoute = (path: string) => {
+    const normalized = path.replace(/\/$/, '') || '/';
+    return routes.includes(normalized) && normalized !== '/' ? normalized.slice(1) : 'home';
+  };
+  const [route, setRoute] = useState(() => getRoute(initialPath));
 
   const [activeDocTab, setActiveDocTab] = useState<'bash' | 'powershell'>('bash');
   const [pypiCopied, setPypiCopied] = useState(false);
@@ -35,23 +34,20 @@ export default function App() {
   const [docsInstallMethod, setDocsInstallMethod] = useState<'uv' | 'pipx' | 'pip'>('uv');
 
   useEffect(() => {
-    const handleHashChange = () => {
-      const currentHash = window.location.hash;
-      if (!currentHash || currentHash === '#/') {
-        setRoute('home');
-      } else {
-        const cleanRoute = currentHash.replace('#/', '');
-        if (['product', 'safety', 'providers', 'docs', 'releases'].includes(cleanRoute)) {
-          setRoute(cleanRoute);
-        } else {
-          setRoute('home');
-        }
-      }
+    const syncRoute = () => {
+      const url = new URL(window.location.href);
+      const legacy = url.hash.startsWith('#/') && url.pathname === '/' ? url.hash.slice(1) : '';
+      if (legacy && routes.includes(legacy)) window.history.replaceState(null, '', legacy + url.search);
+      setRoute(getRoute(legacy && routes.includes(legacy) ? legacy : url.pathname));
       window.scrollTo({ top: 0, behavior: 'instant' });
     };
-
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    if (window.location.hash.startsWith('#/')) syncRoute();
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
   }, []);
 
   const handleCopyPypi = async (cmd: string) => {
@@ -66,7 +62,8 @@ export default function App() {
 
   const handleNavToRoute = (id: string) => {
     setRoute(id);
-    window.location.hash = id === 'home' ? '/' : `#/${id}`;
+    const path = id === 'home' ? '/' : '/' + id;
+    if (path !== window.location.pathname) window.history.pushState(null, '', path);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
@@ -76,7 +73,7 @@ export default function App() {
       <SEOHandler route={route} />
 
       {/* Persistent Nav Header */}
-      <Header currentRoute={route} setRoute={setRoute} />
+      <Header currentRoute={route} setRoute={handleNavToRoute} />
 
       {/* Main Content Area */}
       <main id="main-content" className="flex-grow">
@@ -1091,7 +1088,7 @@ export default function App() {
       </main>
 
       {/* Footer Section */}
-      <Footer setRoute={setRoute} />
+      <Footer setRoute={handleNavToRoute} />
     </div>
   );
 }
